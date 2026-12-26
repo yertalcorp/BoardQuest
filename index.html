@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoardQuest — Gamified Mastery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-36px) scale(1.1); }
+    }
+    .xp-popup { animation: floatUp 0.9s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-indigo-500/40">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
+          BQ
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight leading-none">BoardQuest</h1>
+          <p class="text-[11px] text-slate-400">Multi-Board Mastery Engine</p>
+        </div>
+      </div>
+
+      <div id="nav-controls" class="hidden flex items-center gap-2 sm:gap-3">
+        <select id="board-select" class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="CBSE-12">CBSE · Class 12</option>
+        </select>
+
+        <div id="role-switcher" class="hidden sm:flex items-center bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-xs">
+          <button onclick="switchDemoProfile('naisha')" id="btn-demo-naisha" class="px-2.5 py-1 rounded-md transition">Naisha</button>
+          <button onclick="switchDemoProfile('nirek')" id="btn-demo-nirek" class="px-2.5 py-1 rounded-md transition">Nirek</button>
+          <button onclick="switchDemoProfile('parent')" id="btn-demo-parent" class="px-2.5 py-1 rounded-md transition">Parent</button>
+        </div>
+
+        <button onclick="signOutApp()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-300 transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+    <!-- Auth / Welcome Screen -->
+    <section id="view-auth" class="max-w-md mx-auto mt-10 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <div class="text-center mb-6">
+        <span class="inline-block text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-3">
+          Apprentice → Contender → Master
+        </span>
+        <h2 class="text-2xl font-bold">Welcome to BoardQuest</h2>
+        <p class="text-sm text-slate-400 mt-1">Sign in with your account or jump into Demo Mode.</p>
+      </div>
+
+      <div class="space-y-3 mb-5">
+        <input id="auth-email" type="email" placeholder="Email address" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <input id="auth-password" type="password" placeholder="Password" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <p id="auth-error" class="hidden text-xs text-rose-400"></p>
+        <button onclick="handleEmailLogin()" class="w-full bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm py-2.5 rounded-xl transition">
+          Sign In
+        </button>
+        <button onclick="handleGoogleLogin()" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium text-sm py-2.5 rounded-xl transition">
+          Continue with Google
+        </button>
+      </div>
+
+      <div class="border-t border-slate-800 pt-4">
+        <p class="text-xs text-slate-400 text-center mb-3">Instant Demo Mode (Local State)</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="enterDemo('naisha')" class="text-xs bg-slate-800 hover:bg-indigo-600/30 border border-slate-700 hover:border-indigo-500 py-2 rounded-xl font-medium transition">Naisha</button>
+          <button onclick="enterDemo('nirek')" class="text-xs bg-slate-800 hover:bg-emerald-600/30 border border-slate-700 hover:border-emerald-500 py-2 rounded-xl font-medium transition">Nirek</button>
+          <button onclick="enterDemo('parent')" class="text-xs bg-slate-800 hover:bg-amber-600/30 border border-slate-700 hover:border-amber-500 py-2 rounded-xl font-medium transition">Parent</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Student Dashboard -->
+    <section id="view-student" class="hidden space-y-6">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Explorer</p>
+          <p id="stat-name" class="text-xl font-bold mt-1">Naisha</p>
+          <p id="stat-rank" class="text-xs text-indigo-400 font-medium mt-0.5">Apprentice</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Total XP</p>
+          <p id="stat-xp" class="text-xl font-bold mt-1 text-amber-400">0 XP</p>
+          <p class="text-xs text-slate-500 mt-0.5">+10 base / +5 combo</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Daily Streak</p>
+          <p id="stat-streak" class="text-xl font-bold mt-1 text-orange-400">0 Days</p>
+          <p class="text-xs text-slate-500 mt-0.5">Keep momentum going</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">Badges Unlocked</p>
+          <p id="stat-badges" class="text-xl font-bold mt-1 text-emerald-400">0 / 4</p>
+          <p class="text-xs text-slate-500 mt-0.5">Pass Boss Trials ≥ 75%</p>
+        </div>
+      </div>
+
+      <!-- Active Quest Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Chemistry · Chapter 1</span>
+            <h2 class="text-2xl font-bold mt-1">Solutions — Stage 0 Quest</h2>
+            <p class="text-sm text-slate-400 mt-1">Master core NCERT foundations, laws, and definitions to unlock Stage 1 (Contender).</p>
+          </div>
+          <span id="quest-stage-badge" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+            Stage 0 · Apprentice
+          </span>
+        </div>
+
+        <details class="mb-5 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+          <summary class="text-sm font-semibold cursor-pointer text-indigo-300">Quick Concept Handout (Definitions & Laws)</summary>
+          <ul class="mt-3 space-y-2 text-xs text-slate-300 list-disc pl-5">
+            <li><strong>Molarity (M):</strong> Moles of solute per litre of solution (temperature dependent).</li>
+            <li><strong>Molality (m):</strong> Moles of solute per kg of solvent (temperature independent).</li>
+            <li><strong>Henry's Law:</strong> p = K<sub>H</sub> · x — higher K<sub>H</sub> means lower gas solubility at a given pressure.</li>
+            <li><strong>Raoult's Law:</strong> p<sub>A</sub> = p<sub>A</sub>° · x<sub>A</sub> for volatile liquid mixtures.</li>
+            <li><strong>Colligative Properties:</strong> Depend only on number of solute particles (RLVP, ΔT<sub>b</sub>, ΔT<sub>f</sub>, π).</li>
+            <li><strong>van 't Hoff Factor (i):</strong> Observed / Calculated colligative property (i &lt; 1 association, i &gt; 1 dissociation).</li>
+          </ul>
+        </details>
+
+        <div class="flex flex-wrap gap-3">
+          <button onclick="startQuiz('sprint')" class="bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2.5 rounded-xl transition">
+            Start Quick Sprint (5 Qs)
+          </button>
+          <button onclick="startQuiz('boss')" class="bg-violet-600 hover:bg-violet-500 text-sm font-semibold px-5 py-2.5 rounded-xl transition">
+            Challenge Boss Trial (10 Qs · ≥ 75% Gate)
+          </button>
+        </div>
+      </div>
+
+      <!-- Badges Row -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h3 class="text-sm font-semibold text-slate-300 mb-3">Quest Badges</h3>
+        <div id="badges-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Quiz View -->
+    <section id="view-quiz" class="hidden max-w-2xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 relative">
+      <div id="xp-float-layer" class="pointer-events-none fixed top-20 right-8 z-50"></div>
+
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <p id="quiz-mode-label" class="text-xs uppercase tracking-wider font-semibold text-indigo-400">Quick Sprint</p>
+          <p id="quiz-progress" class="text-sm text-slate-400">Question 1 of 5</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="combo-pill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            Combo: 0
+          </span>
+          <button onclick="exitQuiz()" class="text-xs px-3 py-1 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-300">
+            Exit
+          </button>
+        </div>
+      </div>
+
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-5">
+        <div id="quiz-progress-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 20%"></div>
+      </div>
+
+      <h3 id="quiz-question" class="text-lg font-semibold leading-snug mb-5"></h3>
+      <div id="quiz-options" class="space-y-2.5 mb-5"></div>
+
+      <div id="quiz-explanation" class="hidden mb-5 p-3.5 rounded-xl text-sm border"></div>
+
+      <div class="flex justify-end">
+        <button id="btn-next-q" onclick="nextQuestion()" class="hidden bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2 rounded-xl transition">
+          Next Question →
+        </button>
+      </div>
+    </section>
+
+    <!-- Quiz Summary -->
+    <section id="view-summary" class="hidden max-w-lg mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+      <h2 id="summary-title" class="text-2xl font-bold mb-2">Quest Complete!</h2>
+      <p id="summary-subtitle" class="text-sm text-slate-400 mb-5"></p>
+      <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="bg-slate-800/70 rounded-xl p-3">
+          <p class="text-xs text-slate-400">Score</p>
+          <p id="summary-score" class="text-xl font-bold mt-1">0%</p>
+        </div>
+        <div class="bg-slate-800/70 rounded-xl p-3">
+          <p class="text-xs text-slate-400">XP Earned</p>
+          <p id="summary-xp" class="text-xl font-bold text-amber-400 mt-1">+0</p>
+        </div>
+        <div class="bg-slate-800/70 rounded-xl p-3">
+          <p class="text-xs text-slate-400">Gate Status</p>
+          <p id="summary-gate" class="text-sm font-bold text-emerald-400 mt-2">Cleared</p>
+        </div>
+      </div>
+      <button onclick="showView('student')" class="bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-6 py-2.5 rounded-xl transition">
+        Back to Dashboard
+      </button>
+    </section>
+
+    <!-- Parent Dashboard -->
+    <section id="view-parent" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-bold">Parent Dashboard</h2>
+          <p class="text-sm text-slate-400">Side-by-side mastery readiness and recent attempt logs.</p>
+        </div>
+      </div>
+
+      <div id="parent-cards" class="grid sm:grid-cols-2 gap-4"></div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 overflow-x-auto">
+        <h3 class="text-sm font-semibold text-slate-300 mb-3">Recent Attempt Log</h3>
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-4">Student</th>
+              <th class="py-2 pr-4">Quest</th>
+              <th class="py-2 pr-4">Mode</th>
+              <th class="py-2 pr-4">Score</th>
+              <th class="py-2">XP</th>
+            </tr>
+          </thead>
+          <tbody id="parent-log-body" class="divide-y divide-slate-800/70 text-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { auth, db } from "./config/firebase-config.js";
+    import {
+      signInWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import {
+      collection,
+      addDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const QUESTIONS = [
+      {
+        q: "Which concentration term is independent of temperature?",
+        opts: ["Molarity", "Molality", "Normality", "Volume percentage"],
+        ans: 1,
+        exp: "Molality depends on mass of solvent (kg), which does not change with temperature."
+      },
+      {
+        q: "According to Henry's Law, a higher K_H value at a given pressure means:",
+        opts: ["Higher gas solubility", "Lower gas solubility", "No effect on solubility", "Higher boiling point"],
+        ans: 1,
+        exp: "Since p = K_H · x, at constant pressure a larger K_H gives a smaller mole fraction x."
+      },
+      {
+        q: "Which of the following is NOT a colligative property?",
+        opts: ["Relative lowering of vapour pressure", "Elevation of boiling point", "Refractive index", "Osmotic pressure"],
+        ans: 2,
+        exp: "Colligative properties depend only on the number of solute particles; refractive index does not."
+      },
+      {
+        q: "For a solute that undergoes dimerization in a solvent, the van 't Hoff factor (i) is:",
+        opts: ["Greater than 1", "Equal to 1", "Less than 1", "Zero"],
+        ans: 2,
+        exp: "Association reduces the total number of particles in solution, so i < 1."
+      },
+      {
+        q: "An ideal solution strictly obeys which law at all temperatures and concentrations?",
+        opts: ["Henry's Law", "Raoult's Law", "Boyle's Law", "Faraday's Law"],
+        ans: 1,
+        exp: "Ideal solutions obey Raoult's Law over the entire range of composition with ΔH_mix = 0."
+      },
+      {
+        q: "Which pair forms a solution with positive deviation from Raoult's Law?",
+        opts: ["Acetone + Chloroform", "Ethanol + Acetone", "Nitric acid + Water", "HCl + Water"],
+        ans: 1,
+        exp: "Acetone breaks hydrogen bonds in ethanol, weakening A–B interactions (positive deviation)."
+      },
+      {
+        q: "The SI unit of molarity is:",
+        opts: ["mol/kg", "mol/L", "g/L", "mol·L"],
+        ans: 1,
+        exp: "Molarity is moles of solute per litre of solution (mol/L)."
+      },
+      {
+        q: "Which method is best for determining the molar mass of proteins and polymers?",
+        opts: ["Boiling point elevation", "Osmotic pressure", "Freezing point depression", "Relative lowering of vapour pressure"],
+        ans: 1,
+        exp: "Osmotic pressure is measurable at room temperature even for very dilute macromolecular solutions."
+      },
+      {
+        q: "When red blood cells are placed in a hypertonic solution, they:",
+        opts: ["Swell", "Shrink", "Stay the same", "Dissolve"],
+        ans: 1,
+        exp: "Water flows out of the cell into the more concentrated external solution (plasmolysis/crenation)."
+      },
+      {
+        q: "For complete dissociation of KCl in dilute aqueous solution, the ideal van 't Hoff factor (i) is:",
+        opts: ["1", "1.5", "2", "3"],
+        ans: 2,
+        exp: "KCl dissociates into 2 ions (K+ and Cl−), so the theoretical value of i is 2."
+      }
+    ];
+
+    const BADGE_DEFS = [
+      { id: "first_sprint", label: "First Sprint", desc: "Complete any Quick Sprint" },
+      { id: "combo_3", label: "On Fire", desc: "Hit a 3× answer combo" },
+      { id: "boss_pass", label: "Boss Slayer", desc: "Pass a Boss Trial ≥ 75%" },
+      { id: "xp_100", label: "Century Club", desc: "Earn 100+ total XP" }
+    ];
+
+    const DEFAULT_STATE = {
+      naisha: { name: "Naisha", xp: 140, streak: 4, stage: 1, badges: ["first_sprint", "combo_3", "xp_100"] },
+      nirek: { name: "Nirek", xp: 90, streak: 3, stage: 0, badges: ["first_sprint"] },
+      logs: [
+        { student: "Naisha", quest: "Solutions (Ch. 1)", mode: "Boss Trial", score: 80, xp: 110 },
+        { student: "Nirek", quest: "Solutions (Ch. 1)", mode: "Quick Sprint", score: 60, xp: 45 }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem("boardquest_state") || "null") || structuredClone(DEFAULT_STATE);
+    let currentRole = null;
+    let currentQuiz = null;
+
+    function saveState() {
+      localStorage.setItem("boardquest_state", JSON.stringify(state));
+    }
+
+    function showView(id) {
+      ["auth", "student", "quiz", "summary", "parent"].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle("hidden", v !== id);
+      });
+      document.getElementById("nav-controls").classList.toggle("hidden", id === "auth");
+    }
+
+    function updateHeaderButtons() {
+      ["naisha", "nirek", "parent"].forEach(r => {
+        const el = document.getElementById(`btn-demo-${r}`);
+        if (!el) return;
+        el.className = r === currentRole
+          ? "px-2.5 py-1 rounded-md bg-indigo-600 text-white font-semibold"
+          : "px-2.5 py-1 rounded-md text-slate-300 hover:text-white";
+      });
+    }
+
+    function renderStudent() {
+      const s = state[currentRole] || state.naisha;
+      document.getElementById("stat-name").textContent = s.name;
+      document.getElementById("stat-rank").textContent = s.stage >= 1 ? "Contender (Stage 1)" : "Apprentice (Stage 0)";
+      document.getElementById("stat-xp").textContent = `${s.xp} XP`;
+      document.getElementById("stat-streak").textContent = `${s.streak} Days`;
+      document.getElementById("stat-badges").textContent = `${s.badges.length} / ${BADGE_DEFS.length}`;
+      document.getElementById("quest-stage-badge").textContent = s.stage >= 1 ? "Stage 1 Unlocked" : "Stage 0 · Apprentice";
+
+      const grid = document.getElementById("badges-grid");
+      grid.innerHTML = BADGE_DEFS.map(b => {
+        const unlocked = s.badges.includes(b.id);
+        return `
+          <div class="p-3 rounded-xl border ${unlocked ? "bg-indigo-500/10 border-indigo-500/40" : "bg-slate-950/40 border-slate-800 opacity-50"}">
+            <p class="font-semibold ${unlocked ? "text-indigo-200" : "text-slate-400"}">${b.label}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${b.desc}</p>
+          </div>`;
+      }).join("");
+    }
+
+    function renderParent() {
+      document.getElementById("parent-cards").innerHTML = ["naisha", "nirek"].map(k => {
+        const s = state[k];
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-bold">${s.name}</h3>
+              <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                ${s.stage >= 1 ? "Contender" : "Apprentice"}
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-4 text-center text-xs">
+              <div class="bg-slate-800/70 rounded-xl p-2.5">
+                <p class="text-slate-400">XP</p>
+                <p class="text-base font-bold text-amber-400 mt-0.5">${s.xp}</p>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-2.5">
+                <p class="text-slate-400">Streak</p>
+                <p class="text-base font-bold text-orange-400 mt-0.5">${s.streak}d</p>
+              </div>
+              <div class="bg-slate-800/70 rounded-xl p-2.5">
+                <p class="text-slate-400">Badges</p>
+                <p class="text-base font-bold text-emerald-400 mt-0.5">${s.badges.length}</p>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+
+      document.getElementById("parent-log-body").innerHTML = state.logs.slice(0, 12).map(l => `
+        <tr>
+          <td class="py-2.5 pr-4 font-medium">${l.student}</td>
+          <td class="py-2.5 pr-4">${l.quest}</td>
+          <td class="py-2.5 pr-4">${l.mode}</td>
+          <td class="py-2.5 pr-4 ${l.score >= 75 ? "text-emerald-400" : "text-amber-400"} font-semibold">${l.score}%</td>
+          <td class="py-2.5 text-amber-300">+${l.xp} XP</td>
+        </tr>`).join("");
+    }
+
+    function popupXP(text) {
+      const layer = document.getElementById("xp-float-layer");
+      const el = document.createElement("div");
+      el.className = "xp-popup text-amber-300 font-bold text-sm";
+      el.textContent = text;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 950);
+    }
+
+    window.enterDemo = (role) => {
+      currentRole = role;
+      document.getElementById("role-switcher").classList.remove("hidden");
+      updateHeaderButtons();
+      if (role === "parent") { renderParent(); showView("parent"); }
+      else { renderStudent(); showView("student"); }
+    };
+
+    window.switchDemoProfile = (role) => window.enterDemo(role);
+
+    window.handleEmailLogin = async () => {
+      const email = document.getElementById("auth-email").value.trim();
+      const pass = document.getElementById("auth-password").value;
+      const err = document.getElementById("auth-error");
+      err.classList.add("hidden");
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        window.enterDemo("naisha");
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove("hidden");
+      }
+    };
+
+    window.handleGoogleLogin = async () => {
+      const err = document.getElementById("auth-error");
+      err.classList.add("hidden");
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        window.enterDemo("naisha");
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove("hidden");
+      }
+    };
+
+    window.signOutApp = async () => {
+      try { await signOut(auth); } catch (_) {}
+      currentRole = null;
+      showView("auth");
+    };
+
+    window.startQuiz = (mode) => {
+      const count = mode === "boss" ? 10 : 5;
+      const pool = [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, count);
+      currentQuiz = { mode, pool, idx: 0, correct: 0, combo: 0, maxCombo: 0, xp: 0, answered: false };
+      document.getElementById("quiz-mode-label").textContent = mode === "boss" ? "Boss Trial (≥ 75% Gate)" : "Quick Sprint";
+      showView("quiz");
+      renderQuestion();
+    };
+
+    function renderQuestion() {
+      const item = currentQuiz.pool[currentQuiz.idx];
+      currentQuiz.answered = false;
+      document.getElementById("quiz-progress").textContent = `Question ${currentQuiz.idx + 1} of ${currentQuiz.pool.length}`;
+      document.getElementById("quiz-progress-bar").style.width = `${((currentQuiz.idx + 1) / currentQuiz.pool.length) * 100}%`;
+      document.getElementById("combo-pill").textContent = `Combo: ${currentQuiz.combo}`;
+      document.getElementById("quiz-question").textContent = item.q;
+      document.getElementById("quiz-explanation").classList.add("hidden");
+      document.getElementById("btn-next-q").classList.add("hidden");
+
+      document.getElementById("quiz-options").innerHTML = item.opts.map((opt, i) => `
+        <button onclick="answerQuestion(${i})" id="opt-${i}" class="w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-800/70 hover:border-indigo-500 text-sm transition">
+          ${opt}
+        </button>`).join("");
+    }
+
+    window.answerQuestion = (i) => {
+      if (currentQuiz.answered) return;
+      currentQuiz.answered = true;
+      const item = currentQuiz.pool[currentQuiz.idx];
+      const exp = document.getElementById("quiz-explanation");
+
+      if (i === item.ans) {
+        currentQuiz.correct++;
+        currentQuiz.combo++;
+        currentQuiz.maxCombo = Math.max(currentQuiz.maxCombo, currentQuiz.combo);
+        const gain = currentQuiz.combo >= 3 ? 15 : 10;
+        currentQuiz.xp += gain;
+        popupXP(`+${gain} XP${currentQuiz.combo >= 3 ? " Combo!" : ""}`);
+        document.getElementById(`opt-${i}`).className = "w-full text-left px-4 py-3 rounded-xl border border-emerald-500 bg-emerald-500/20 text-sm";
+        exp.className = "mb-5 p-3.5 rounded-xl text-sm border border-emerald-500/30 bg-emerald-500/10 text-emerald-200";
+        exp.textContent = `Correct! ${item.exp}`;
+      } else {
+        currentQuiz.combo = 0;
+        document.getElementById(`opt-${i}`).className = "w-full text-left px-4 py-3 rounded-xl border border-rose-500 bg-rose-500/20 text-sm";
+        document.getElementById(`opt-${item.ans}`).className = "w-full text-left px-4 py-3 rounded-xl border border-emerald-500 bg-emerald-500/15 text-sm";
+        exp.className = "mb-5 p-3.5 rounded-xl text-sm border border-rose-500/30 bg-rose-500/10 text-rose-200";
+        exp.textContent = `Not quite. ${item.exp}`;
+      }
+
+      document.getElementById("combo-pill").textContent = `Combo: ${currentQuiz.combo}`;
+      document.getElementById("btn-next-q").classList.remove("hidden");
+    };
+
+    window.nextQuestion = async () => {
+      if (currentQuiz.idx + 1 < currentQuiz.pool.length) {
+        currentQuiz.idx++;
+        renderQuestion();
+      } else {
+        const pct = Math.round((currentQuiz.correct / currentQuiz.pool.length) * 100);
+        const s = state[currentRole] || state.naisha;
+        s.xp += currentQuiz.xp;
+        if (currentQuiz.mode === "sprint" && !s.badges.includes("first_sprint")) s.badges.push("first_sprint");
+        if (currentQuiz.maxCombo >= 3 && !s.badges.includes("combo_3")) s.badges.push("combo_3");
+        if (s.xp >= 100 && !s.badges.includes("xp_100")) s.badges.push("xp_100");
+        const passedBoss = currentQuiz.mode === "boss" && pct >= 75;
+        if (passedBoss) {
+          s.stage = Math.max(s.stage, 1);
+          if (!s.badges.includes("boss_pass")) s.badges.push("boss_pass");
+        }
+
+        const logEntry = {
+          student: s.name,
+          quest: "Solutions (Ch. 1)",
+          mode: currentQuiz.mode === "boss" ? "Boss Trial" : "Quick Sprint",
+          score: pct,
+          xp: currentQuiz.xp
+        };
+        state.logs.unshift(logEntry);
+        saveState();
+
+        if (auth.currentUser) {
+          try {
+            await addDoc(collection(db, "users", auth.currentUser.uid, "attempts"), {
+              ...logEntry,
+              boardId: "CBSE",
+              gradeId: "12",
+              createdAt: serverTimestamp()
+            });
+          } catch (_) {}
+        }
+
+        document.getElementById("summary-title").textContent = passedBoss ? "Boss Trial Cleared!" : "Session Complete";
+        document.getElementById("summary-subtitle").textContent = passedBoss
+          ? "Stage 1 (Contender) is now unlocked!"
+          : "Keep practicing to push past the 75% mastery gate.";
+        document.getElementById("summary-score").textContent = `${pct}%`;
+        document.getElementById("summary-xp").textContent = `+${currentQuiz.xp}`;
+        document.getElementById("summary-gate").textContent = currentQuiz.mode === "boss" ? (passedBoss ? "Passed" : "Retry") : "Logged";
+        renderStudent();
+        showView("summary");
+      }
+    };
+
+    window.exitQuiz = () => showView("student");
+    window.showView = showView;
+  </script>
+</body>
+</html>
