@@ -33,7 +33,7 @@
           <option value="CBSE-12">CBSE · Class 12</option>
         </select>
 
-        <div id="role-switcher" class="hidden sm:flex items-center bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-xs">
+        <div id="role-switcher" class="hidden flex items-center bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-xs">
           <button onclick="switchDemoProfile('naisha')" id="btn-demo-naisha" class="px-2.5 py-1 rounded-md transition">Naisha</button>
           <button onclick="switchDemoProfile('nirek')" id="btn-demo-nirek" class="px-2.5 py-1 rounded-md transition">Nirek</button>
           <button onclick="switchDemoProfile('parent')" id="btn-demo-parent" class="px-2.5 py-1 rounded-md transition">Parent</button>
@@ -84,7 +84,7 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <p class="text-xs text-slate-400">Explorer</p>
-          <p id="stat-name" class="text-xl font-bold mt-1">Naisha</p>
+          <p id="stat-name" class="text-xl font-bold mt-1">Student</p>
           <p id="stat-rank" class="text-xs text-indigo-400 font-medium mt-0.5">Apprentice</p>
         </div>
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -204,13 +204,27 @@
       </button>
     </section>
 
-    <!-- Parent Dashboard -->
+    <!-- Parent / Supervisor Dashboard -->
     <section id="view-parent" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-2xl font-bold">Parent Dashboard</h2>
-          <p class="text-sm text-slate-400">Side-by-side mastery readiness and recent attempt logs.</p>
+          <p class="text-sm text-slate-400">Invite students by email and monitor readiness & attempt logs.</p>
         </div>
+      </div>
+
+      <!-- Add Student Invite Card -->
+      <div id="invite-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h3 class="text-sm font-semibold text-indigo-300 mb-2">Invite Student</h3>
+        <p class="text-xs text-slate-400 mb-3">When a student signs in with this exact email, they automatically join as your student and land on their Student Dashboard.</p>
+        <div class="flex flex-wrap gap-2">
+          <input id="invite-name" type="text" placeholder="Student name (e.g., Naisha)" class="flex-1 min-w-[160px] bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input id="invite-email" type="email" placeholder="Student email (e.g., naisha@gmail.com)" class="flex-1 min-w-[220px] bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="sendInvite()" class="bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2 rounded-xl transition">
+            Add Student
+          </button>
+        </div>
+        <p id="invite-status" class="hidden text-xs mt-2"></p>
       </div>
 
       <div id="parent-cards" class="grid sm:grid-cols-2 gap-4"></div>
@@ -243,7 +257,13 @@
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
     import {
       collection,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
       addDoc,
+      query,
+      where,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -327,7 +347,9 @@
     };
 
     let state = JSON.parse(localStorage.getItem("boardquest_state") || "null") || structuredClone(DEFAULT_STATE);
+    let isDemo = false;
     let currentRole = null;
+    let currentProfile = null;
     let currentQuiz = null;
 
     function saveState() {
@@ -342,6 +364,8 @@
     }
 
     function updateHeaderButtons() {
+      document.getElementById("role-switcher").classList.toggle("hidden", !isDemo);
+      if (!isDemo) return;
       ["naisha", "nirek", "parent"].forEach(r => {
         const el = document.getElementById(`btn-demo-${r}`);
         if (!el) return;
@@ -352,7 +376,7 @@
     }
 
     function renderStudent() {
-      const s = state[currentRole] || state.naisha;
+      const s = isDemo ? (state[currentRole] || state.naisha) : currentProfile;
       document.getElementById("stat-name").textContent = s.name;
       document.getElementById("stat-rank").textContent = s.stage >= 1 ? "Contender (Stage 1)" : "Apprentice (Stage 0)";
       document.getElementById("stat-xp").textContent = `${s.xp} XP`;
@@ -360,8 +384,7 @@
       document.getElementById("stat-badges").textContent = `${s.badges.length} / ${BADGE_DEFS.length}`;
       document.getElementById("quest-stage-badge").textContent = s.stage >= 1 ? "Stage 1 Unlocked" : "Stage 0 · Apprentice";
 
-      const grid = document.getElementById("badges-grid");
-      grid.innerHTML = BADGE_DEFS.map(b => {
+      document.getElementById("badges-grid").innerHTML = BADGE_DEFS.map(b => {
         const unlocked = s.badges.includes(b.id);
         return `
           <div class="p-3 rounded-xl border ${unlocked ? "bg-indigo-500/10 border-indigo-500/40" : "bg-slate-950/40 border-slate-800 opacity-50"}">
@@ -371,7 +394,7 @@
       }).join("");
     }
 
-    function renderParent() {
+    function renderParentDemo() {
       document.getElementById("parent-cards").innerHTML = ["naisha", "nirek"].map(k => {
         const s = state[k];
         return `
@@ -383,18 +406,9 @@
               </span>
             </div>
             <div class="grid grid-cols-3 gap-2 mt-4 text-center text-xs">
-              <div class="bg-slate-800/70 rounded-xl p-2.5">
-                <p class="text-slate-400">XP</p>
-                <p class="text-base font-bold text-amber-400 mt-0.5">${s.xp}</p>
-              </div>
-              <div class="bg-slate-800/70 rounded-xl p-2.5">
-                <p class="text-slate-400">Streak</p>
-                <p class="text-base font-bold text-orange-400 mt-0.5">${s.streak}d</p>
-              </div>
-              <div class="bg-slate-800/70 rounded-xl p-2.5">
-                <p class="text-slate-400">Badges</p>
-                <p class="text-base font-bold text-emerald-400 mt-0.5">${s.badges.length}</p>
-              </div>
+              <div class="bg-slate-800/70 rounded-xl p-2.5"><p class="text-slate-400">XP</p><p class="text-base font-bold text-amber-400 mt-0.5">${s.xp}</p></div>
+              <div class="bg-slate-800/70 rounded-xl p-2.5"><p class="text-slate-400">Streak</p><p class="text-base font-bold text-orange-400 mt-0.5">${s.streak}d</p></div>
+              <div class="bg-slate-800/70 rounded-xl p-2.5"><p class="text-slate-400">Badges</p><p class="text-base font-bold text-emerald-400 mt-0.5">${s.badges.length}</p></div>
             </div>
           </div>`;
       }).join("");
@@ -409,6 +423,126 @@
         </tr>`).join("");
     }
 
+    async function renderParentLive() {
+      const cardsEl = document.getElementById("parent-cards");
+      const logBody = document.getElementById("parent-log-body");
+      cardsEl.innerHTML = `<p class="text-xs text-slate-400">Loading students...</p>`;
+      logBody.innerHTML = "";
+
+      const students = [];
+      const allLogs = [];
+
+      const q = query(collection(db, "users"), where("supervisorUid", "==", auth.currentUser.uid));
+      const snap = await getDocs(q);
+      for (const docSnap of snap.docs) {
+        const data = docSnap.data();
+        students.push({ uid: docSnap.id, ...data });
+        const attemptsSnap = await getDocs(collection(db, "users", docSnap.id, "attempts"));
+        attemptsSnap.forEach(a => allLogs.push(a.data()));
+      }
+
+      if (students.length === 0) {
+        cardsEl.innerHTML = `<div class="sm:col-span-2 bg-slate-900 border border-dashed border-slate-700 rounded-2xl p-6 text-center text-sm text-slate-400">No students have joined yet. Add their email above to invite them.</div>`;
+        return;
+      }
+
+      cardsEl.innerHTML = students.map(s => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-bold">${s.name}</h3>
+              <p class="text-[11px] text-slate-400">${s.email || ""}</p>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              ${s.stage >= 1 ? "Contender" : "Apprentice"}
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-4 text-center text-xs">
+            <div class="bg-slate-800/70 rounded-xl p-2.5"><p class="text-slate-400">XP</p><p class="text-base font-bold text-amber-400 mt-0.5">${s.xp || 0}</p></div>
+            <div class="bg-slate-800/70 rounded-xl p-2.5"><p class="text-slate-400">Streak</p><p class="text-base font-bold text-orange-400 mt-0.5">${s.streak || 0}d</p></div>
+            <div class="bg-slate-800/70 rounded-xl p-2.5"><p class="text-slate-400">Badges</p><p class="text-base font-bold text-emerald-400 mt-0.5">${(s.badges || []).length}</p></div>
+          </div>
+        </div>`).join("");
+
+      logBody.innerHTML = allLogs.slice(0, 20).map(l => `
+        <tr>
+          <td class="py-2.5 pr-4 font-medium">${l.student}</td>
+          <td class="py-2.5 pr-4">${l.quest}</td>
+          <td class="py-2.5 pr-4">${l.mode}</td>
+          <td class="py-2.5 pr-4 ${l.score >= 75 ? "text-emerald-400" : "text-amber-400"} font-semibold">${l.score}%</td>
+          <td class="py-2.5 text-amber-300">+${l.xp} XP</td>
+        </tr>`).join("");
+    }
+
+    async function resolveLiveUser(user) {
+      isDemo = false;
+      const emailLower = (user.email || "").toLowerCase();
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
+
+      // Check flat invite lookup table
+      let inviteData = null;
+      if (emailLower) {
+        const invSnap = await getDoc(doc(db, "invites", emailLower));
+        if (invSnap.exists()) inviteData = invSnap.data();
+      }
+
+      if (inviteData) {
+        currentProfile = userSnap.exists()
+          ? { ...userSnap.data(), role: "student", supervisorUid: inviteData.supervisorUid, name: userSnap.data().name || inviteData.studentName || emailLower.split("@")[0] }
+          : { name: inviteData.studentName || emailLower.split("@")[0], email: emailLower, role: "student", supervisorUid: inviteData.supervisorUid, xp: 0, streak: 1, stage: 0, badges: [] };
+        await setDoc(userRef, currentProfile, { merge: true });
+        currentRole = "student";
+        updateHeaderButtons();
+        renderStudent();
+        showView("student");
+      } else {
+        // Direct login (no invite) -> Supervisor / Parent
+        currentProfile = userSnap.exists()
+          ? { ...userSnap.data(), role: "supervisor" }
+          : { name: user.displayName || emailLower.split("@")[0], email: emailLower, role: "supervisor" };
+        await setDoc(userRef, currentProfile, { merge: true });
+        currentRole = "parent";
+        updateHeaderButtons();
+        await renderParentLive();
+        showView("parent");
+      }
+    }
+
+    window.sendInvite = async () => {
+      const name = document.getElementById("invite-name").value.trim();
+      const email = document.getElementById("invite-email").value.trim().toLowerCase();
+      const status = document.getElementById("invite-status");
+      status.classList.remove("hidden");
+
+      if (!email) {
+        status.className = "text-xs mt-2 text-rose-400";
+        status.textContent = "Please enter a student email address.";
+        return;
+      }
+
+      if (isDemo) {
+        status.className = "text-xs mt-2 text-amber-300";
+        status.textContent = "Demo Mode: Sign in with your real Parent account to save invites to Firestore.";
+        return;
+      }
+
+      try {
+        await setDoc(doc(db, "invites", email), {
+          supervisorUid: auth.currentUser.uid,
+          studentName: name || email.split("@")[0],
+          createdAt: serverTimestamp()
+        });
+        status.className = "text-xs mt-2 text-emerald-400";
+        status.textContent = `Invite saved for ${email}. They will join automatically when they sign in.`;
+        document.getElementById("invite-name").value = "";
+        document.getElementById("invite-email").value = "";
+      } catch (e) {
+        status.className = "text-xs mt-2 text-rose-400";
+        status.textContent = e.message;
+      }
+    };
+
     function popupXP(text) {
       const layer = document.getElementById("xp-float-layer");
       const el = document.createElement("div");
@@ -419,10 +553,10 @@
     }
 
     window.enterDemo = (role) => {
+      isDemo = true;
       currentRole = role;
-      document.getElementById("role-switcher").classList.remove("hidden");
       updateHeaderButtons();
-      if (role === "parent") { renderParent(); showView("parent"); }
+      if (role === "parent") { renderParentDemo(); showView("parent"); }
       else { renderStudent(); showView("student"); }
     };
 
@@ -434,8 +568,8 @@
       const err = document.getElementById("auth-error");
       err.classList.add("hidden");
       try {
-        await signInWithEmailAndPassword(auth, email, pass);
-        window.enterDemo("naisha");
+        const cred = await signInWithEmailAndPassword(auth, email, pass);
+        await resolveLiveUser(cred.user);
       } catch (e) {
         err.textContent = e.message;
         err.classList.remove("hidden");
@@ -446,8 +580,8 @@
       const err = document.getElementById("auth-error");
       err.classList.add("hidden");
       try {
-        await signInWithPopup(auth, new GoogleAuthProvider());
-        window.enterDemo("naisha");
+        const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+        await resolveLiveUser(cred.user);
       } catch (e) {
         err.textContent = e.message;
         err.classList.remove("hidden");
@@ -456,7 +590,9 @@
 
     window.signOutApp = async () => {
       try { await signOut(auth); } catch (_) {}
+      isDemo = false;
       currentRole = null;
+      currentProfile = null;
       showView("auth");
     };
 
@@ -519,14 +655,15 @@
         renderQuestion();
       } else {
         const pct = Math.round((currentQuiz.correct / currentQuiz.pool.length) * 100);
-        const s = state[currentRole] || state.naisha;
-        s.xp += currentQuiz.xp;
+        const s = isDemo ? (state[currentRole] || state.naisha) : currentProfile;
+        s.xp = (s.xp || 0) + currentQuiz.xp;
+        s.badges = s.badges || [];
         if (currentQuiz.mode === "sprint" && !s.badges.includes("first_sprint")) s.badges.push("first_sprint");
         if (currentQuiz.maxCombo >= 3 && !s.badges.includes("combo_3")) s.badges.push("combo_3");
         if (s.xp >= 100 && !s.badges.includes("xp_100")) s.badges.push("xp_100");
         const passedBoss = currentQuiz.mode === "boss" && pct >= 75;
         if (passedBoss) {
-          s.stage = Math.max(s.stage, 1);
+          s.stage = Math.max(s.stage || 0, 1);
           if (!s.badges.includes("boss_pass")) s.badges.push("boss_pass");
         }
 
@@ -537,18 +674,18 @@
           score: pct,
           xp: currentQuiz.xp
         };
-        state.logs.unshift(logEntry);
-        saveState();
 
-        if (auth.currentUser) {
-          try {
-            await addDoc(collection(db, "users", auth.currentUser.uid, "attempts"), {
-              ...logEntry,
-              boardId: "CBSE",
-              gradeId: "12",
-              createdAt: serverTimestamp()
-            });
-          } catch (_) {}
+        if (isDemo) {
+          state.logs.unshift(logEntry);
+          saveState();
+        } else if (auth.currentUser) {
+          await setDoc(doc(db, "users", auth.currentUser.uid), { xp: s.xp, stage: s.stage || 0, badges: s.badges }, { merge: true });
+          await addDoc(collection(db, "users", auth.currentUser.uid, "attempts"), {
+            ...logEntry,
+            boardId: "CBSE",
+            gradeId: "12",
+            createdAt: serverTimestamp()
+          });
         }
 
         document.getElementById("summary-title").textContent = passedBoss ? "Boss Trial Cleared!" : "Session Complete";
