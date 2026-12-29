@@ -5,7 +5,7 @@ import {
   signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
-  collection, doc, getDoc, getDocs, setDoc, addDoc, query, where, serverTimestamp
+  collection, doc, getDoc, getDocs, setDoc, addDoc, query, where, serverTimestamp, updateDoc, arrayUnion
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const OPTION_KEYS = ["A", "B", "C", "D"];
@@ -16,6 +16,7 @@ let activeChapterId = null;
 let activeSubjectId = "cbse-12-chem";
 let activeConcepts = [];
 let activeQuiz = null;
+let sentInvitesCache = new Map(); // email_lower -> invite doc data
 
 function showView(id) {
   ["auth", "admin", "student", "quiz", "summary", "parent"].forEach(v => {
@@ -172,9 +173,198 @@ window.handleGoogleLogin = async () => resolveLiveUser((await signInWithPopup(au
 window.signOutApp = async () => { await signOut(auth); showView("auth"); };
 window.showView = showView;
 
+import {
+  collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, arrayUnion, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+let sentInvitesCache = new Map(); // email_lower -> invite doc data
+
+window.toggleStudentAssignFields = () => {
+  const role = document.getElementById("invite-role")?.value || "student";
+  document.getElementById("invite-student-fields")?.classList.toggle("hidden", role !== "student");
+};
+
+// Swaps the top button between "Invite" and "Remind" live as you type
+window.checkInviteInputState = () => {
+  const emailLower = (document.getElementById("invite-email")?.value || "").trim().toLowerCase();
+  const btn = document.getElementById("btn-invite-submit");
+  if (!btn) return;
+  const existing = sentInvitesCache.get(emailLower);
+  if (existing && existing.status !== "accepted") {
+    btn.textContent = "Remind";
+    btn.className = "bg-amber-600 hover:bg-amber-500 text-sm font-semibold px-5 py-2 rounded-xl transition";
+  } else {
+    btn.textContent = "Invite";
+    btn.className = "bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2 rounded-xl transition";
+  }
+};
+
+function setInviteStatus(msg, isError = false) {
+  const el = document.getElementById("invite-status");
+  if (!el) return;
+  el.classList.remove("hidden");
+  el.className = `text-xs ${isError ? "text-rose-400" : "text-emerald-400"}`;
+  el.textContent = msg;
+}
+
+window.loadSentInvites = async () => {
+  if (!auth.currentUser) return;
+  const q = query(collection(db, "invites"), where("invited_by_uid", "==", auth.currentUser.uid));
+  const snap = await getDocs(q);
+  sentInvitesCache.clear();
+
+  const listEl = document.getElementById("invited-list");
+  const countEl = document.getElementById("invite-count");
+  const rows = snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.created_at?.seconds || 0) - (a.created_at?.seconds || 0));
+
+  rows.forEach(r => sentInvitesCache.set(r.email_lower || r.id, r));
+  if (countEl) countEl.textContent = `${rows.length} total`;
+  if (!listEl) return;
+
+  if (!rows.length) {
+    listEl.innerHTML = `<p class="p-3 text-xs text-slate-500">No invites sent yet.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = rows.map(r => {
+    const email = r.email_lower || r.id;
+    const roleLabel = r.invite_type === "supervisor" ? "Supervisor" : "Student";
+    const status = r.status || "new"; // "new" | "pending" | "accepted"
+    const badgeClass = status === "accepted"
+      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+      : status === "pending"
+      ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+      : "bg-indigo-500/15 text-indigo-300 border-indigo-500/30";
+
+    const remindBtn = status !== "accepted"
+      ? `<button onclick="remindInvite('${email}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-amber-500/40 text-amber-300 hover:bg-amber-500/20 transition">Remind</button>`
+      : `<span class="text-[11px] text-slate-500">Joined</span>`;
+
+    return `
+      <div class="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
+        <div class="min-w-0">
+          <p class="font-medium text-slate-200 truncate">${r.name || email}</p>
+          <p class="text-[11px] text-slate-400 truncate">${email} · ${roleLabel}</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="capitalize text-[11px] px-2 py-0.5 rounded-full border ${badgeClass}">${status}</span>
+          ${remindBtn}
+        </div>
+      </div>`;
+  }).join("");
+
+  window.checkInviteInputState();
+};
+
+window.handleInviteOrRemind = async () => {
+  if (!auth.currentUser) return setInviteStatus("Sign in first to manage invites.", true);
+  const emailLower = (document.getElementById("invite-email")?.value || "").trim().toLowerCase();
+  if (!emailLower || !emailLower.includes("@")) return setInviteStatus("Enter a valid email address.", true);
+
+  const existing = sentInvitesCache.get(emailLower);
+  if (existing && existing.status !== "accepted") {
+    return window.remindInvite(emailLower);
+  }
+  if (existing && existing.status === "accepted") {
+    return setInviteStatus(`${emailLower} has already accepted and joined.`, true);
+  }
+
+  const name = (document.getElementById("invite-name")?.value || "").trim();
+  const inviteType = document.getElementById("invite-role")?.value || "student";
+  const inviteRef = doc(db, "invites", emailLower);
+  const snap = await getDoc(inviteRef);
+  if (snap.exists()) {
+    const data = snap.data();
+    sentInvitesCache.set(emailLower, data);
+    window.checkInviteInputState();
+    return setInviteStatus(`Already invited (${data.status}). Use Remind instead.`, true);
+  }
+
+  const payload = {
+    email_lower: emailLower,
+    name: name || emailLower.split("@")[0],
+    invite_type: inviteType,
+    invited_by_uid: auth.currentUser.uid,
+    supervisor_uids: [auth.currentUser.uid],
+    status: "pending",
+    remind_count: 0,
+    created_at: serverTimestamp()
+  };
+
+  if (inviteType === "student") {
+    const gradeId = document.getElementById("invite-grade")?.value || "cbse-12";
+    const subjectIds = [...document.querySelectorAll('input[name="invite-subj"]:checked')].map(el => el.value);
+    const allowEdit = document.getElementById("invite-allow-student-edit")?.checked ?? true;
+    payload.assigned_grade_id = gradeId;
+    payload.assigned_subject_ids = subjectIds.length ? subjectIds : ["cbse-12-chem"];
+    payload.subject_selection_mode = allowEdit ? "student_editable" : "parent_locked";
+  }
+
+  await setDoc(inviteRef, payload);
+  document.getElementById("invite-email").value = "";
+  document.getElementById("invite-name").value = "";
+  setInviteStatus(`Invited ${emailLower} as ${inviteType}.`);
+  await window.loadSentInvites();
+};
+
+window.remindInvite = async (emailLower) => {
+  if (!auth.currentUser) return;
+  const invite = sentInvitesCache.get(emailLower);
+  if (!invite || invite.status === "accepted") return;
+
+  await updateDoc(doc(db, "invites", emailLower), {
+    last_reminded_at: serverTimestamp(),
+    remind_count: (invite.remind_count || 0) + 1
+  });
+  setInviteStatus(`Reminder logged for ${emailLower}.`);
+  await window.loadSentInvites();
+};
+
+// Replaces existing resolveLiveUser to consume invites/{email_lower} on first login
 async function resolveLiveUser(user) {
-  const snap = await getDoc(doc(db, "users", user.uid));
-  currentProfile = snap.exists() ? snap.data() : { name: user.displayName || user.email, email: user.email, role: "supervisor" };
+  const userRef = doc(db, "users", user.uid);
+  const emailLower = (user.email || "").trim().toLowerCase();
+  const snap = await getDoc(userRef);
+
+  if (snap.exists()) {
+    currentProfile = snap.data();
+  } else {
+    const inviteRef = doc(db, "invites", emailLower);
+    const inviteSnap = emailLower ? await getDoc(inviteRef) : null;
+
+    if (inviteSnap && inviteSnap.exists()) {
+      const inv = inviteSnap.data();
+      const role = inv.invite_type === "supervisor" ? "supervisor" : "student";
+      currentProfile = {
+        uid: user.uid,
+        name: user.displayName || inv.name || emailLower,
+        email: emailLower,
+        role,
+        supervisor_uids: inv.supervisor_uids || [inv.invited_by_uid],
+        assigned_grade_id: inv.assigned_grade_id || "cbse-12",
+        assigned_subject_ids: inv.assigned_subject_ids || [],
+        subject_selection_mode: inv.subject_selection_mode || "student_editable",
+        plan: "family_unlimited",
+        lives_remaining: 10,
+        created_at: serverTimestamp()
+      };
+      await setDoc(userRef, currentProfile, { merge: true });
+      await updateDoc(inviteRef, { status: "accepted", accepted_uid: user.uid, accepted_at: serverTimestamp() });
+    } else {
+      currentProfile = {
+        uid: user.uid,
+        name: user.displayName || user.email,
+        email: emailLower,
+        role: "supervisor",
+        created_at: serverTimestamp()
+      };
+      await setDoc(userRef, currentProfile, { merge: true });
+    }
+  }
+
   currentRole = currentProfile.role === "admin" ? "admin" : currentProfile.role === "student" ? "student" : "parent";
   showView(currentRole === "admin" ? "admin" : currentRole === "student" ? "student" : "parent");
+  if (currentRole === "parent") await window.loadSentInvites();
 }
