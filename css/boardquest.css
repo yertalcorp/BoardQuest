@@ -1,0 +1,38 @@
+:root {
+  --bq-bg: #020617;
+  --bq-surface: #0f172a;
+  --bq-surface-2: #090d1a;
+  --bq-border: #1e293b;
+  --bq-text: #f1f5f9;
+  --bq-muted: #94a3b8;
+  --bq-accent: #4f46e5;
+  --bq-ok: #10b981;
+  --bq-warn: #f59e0b;
+  --bq-danger: #f43f5e;
+}
+
+.bq-card {
+  background: var(--bq-surface);
+  border: 1px solid var(--bq-border);
+  border-radius: 1rem;
+}
+
+.bq-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+}
+
+.bq-tab-red    { border-color: rgba(244, 63, 94, 0.45);  color: #fda4af; }
+.bq-tab-amber  { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+.bq-tab-emerald{ border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+
+@keyframes floatUp {
+  0%   { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-36px) scale(1.1); }
+}
+.xp-popup { animation: floatUp 0.9s ease-out forwards; }
