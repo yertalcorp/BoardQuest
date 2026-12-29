@@ -337,6 +337,7 @@ window.handleInviteOrRemind = async () => {
     payload.assigned_student_uids = studentUids;
     payload.assigned_group_ids = [];
   }
+console.log({ uid: auth.currentUser?.uid, email: auth.currentUser?.email, emailLower, payload });
 
   await setDoc(inviteRef, payload);
   document.getElementById("invite-email").value = "";
