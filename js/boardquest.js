@@ -1,5 +1,5 @@
 // js/boardquest.js — BoardQuest Client Engine (Exact Contract Match)
-import { auth, db } from "../config/firebase-config.js";
+import { auth, db, onAuthStateChanged } from "../config/firebase-config.js";
 import { seedSubjectChapters } from "./seed-boardquest.js";
 import {
   signInWithEmailAndPassword,
@@ -17,6 +17,7 @@ import {
   addDoc,
   query,
   where,
+  arrayUnion,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -327,14 +328,14 @@ window.handleInviteOrRemind = async () => {
     payload.assigned_subject_ids = subjectIds.length ? subjectIds : ["cbse-12-chem"];
     payload.subject_selection_mode = allowEdit ? "student_editable" : "parent_locked";
   }
-if (inviteType === "supervisor") {
-  const studentUids = [...document.querySelectorAll('input[name="invite-sup-student"]:checked')].map(el => el.value);
-  if (!studentUids.length) {
-    return setStatusText(statusEl, "Assign at least one student when inviting a supervisor.", true);
+  if (inviteType === "supervisor") {
+    const studentUids = [...document.querySelectorAll('input[name="invite-sup-student"]:checked')].map(el => el.value);
+    if (!studentUids.length) {
+      return setStatusText(statusEl, "Assign at least one student when inviting a supervisor.", true);
+    }
+    payload.assigned_student_uids = studentUids;
+    payload.assigned_group_ids = [];
   }
-  payload.assigned_student_uids = studentUids;
-  payload.assigned_group_ids = [];
-}
 
   await setDoc(inviteRef, payload);
   document.getElementById("invite-email").value = "";
@@ -451,3 +452,7 @@ async function resolveLiveUser(user) {
   showView(currentRole === "admin" ? "admin" : currentRole === "student" ? "student" : "parent");
   if (currentRole === "parent") await window.loadSentInvites();
 }
+  onAuthStateChanged(auth, (user) => {
+    if (user) resolveLiveUser(user);
+    else showView("auth");
+  });
