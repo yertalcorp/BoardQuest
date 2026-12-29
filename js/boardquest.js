@@ -204,6 +204,27 @@ window.seedSelectedSubject = async () => {
 window.toggleStudentAssignFields = () => {
   const role = document.getElementById("invite-role")?.value || "student";
   document.getElementById("invite-student-fields")?.classList.toggle("hidden", role !== "student");
+  document.getElementById("invite-supervisor-fields")?.classList.toggle("hidden", role !== "supervisor");
+  if (role === "supervisor") window.loadAssignableStudents();
+};
+
+window.loadAssignableStudents = async () => {
+  const container = document.getElementById("invite-supervisor-students");
+  if (!container || !auth.currentUser) return;
+  const snap = await getDocs(
+    query(collection(db, "users"), where("supervisor_uids", "array-contains", auth.currentUser.uid))
+  );
+  if (snap.empty) {
+    container.innerHTML = `<span class="text-amber-400">No joined students yet. Invite a student first (or use a group later).</span>`;
+    return;
+  }
+  container.innerHTML = snap.docs.map(d => {
+    const u = d.data();
+    return `<label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer">
+      <input type="checkbox" name="invite-sup-student" value="${escapeHtml(d.id)}" class="accent-indigo-500" />
+      ${escapeHtml(u.name || u.email || d.id)}
+    </label>`;
+  }).join("");
 };
 
 window.checkInviteInputState = () => {
@@ -306,6 +327,14 @@ window.handleInviteOrRemind = async () => {
     payload.assigned_subject_ids = subjectIds.length ? subjectIds : ["cbse-12-chem"];
     payload.subject_selection_mode = allowEdit ? "student_editable" : "parent_locked";
   }
+if (inviteType === "supervisor") {
+  const studentUids = [...document.querySelectorAll('input[name="invite-sup-student"]:checked')].map(el => el.value);
+  if (!studentUids.length) {
+    return setStatusText(statusEl, "Assign at least one student when inviting a supervisor.", true);
+  }
+  payload.assigned_student_uids = studentUids;
+  payload.assigned_group_ids = [];
+}
 
   await setDoc(inviteRef, payload);
   document.getElementById("invite-email").value = "";
@@ -356,12 +385,16 @@ async function resolveLiveUser(user) {
     if (inviteSnap && inviteSnap.exists()) {
       const inv = inviteSnap.data();
       const role = inv.invite_type === "supervisor" ? "supervisor" : "student";
+      const supervisorUids = Array.from(
+        new Set([...(inv.supervisor_uids || []), inv.invited_by_uid].filter(Boolean))
+      );
+
       currentProfile = {
         uid: user.uid,
         name: user.displayName || inv.name || emailLower,
         email: emailLower,
         role,
-        supervisor_uids: inv.supervisor_uids || [inv.invited_by_uid],
+        supervisor_uids: supervisorUids,
         assigned_grade_id: inv.assigned_grade_id || "cbse-12",
         assigned_subject_ids: inv.assigned_subject_ids || [],
         subject_selection_mode: inv.subject_selection_mode || "student_editable",
@@ -369,7 +402,34 @@ async function resolveLiveUser(user) {
         lives_remaining: 10,
         created_at: serverTimestamp()
       };
+
       await setDoc(userRef, currentProfile, { merge: true });
+
+      // 1. Link co-parent / supervisor onto each assigned student
+      if (inv.invite_type === "supervisor" && Array.isArray(inv.assigned_student_uids)) {
+        await Promise.all(
+          inv.assigned_student_uids.map(studentUid =>
+            updateDoc(doc(db, "users", studentUid), {
+              supervisor_uids: arrayUnion(user.uid),
+              updated_at: serverTimestamp()
+            })
+          )
+        );
+      }
+
+      // 2. If invited to any groups/classrooms, add this UID to the matching roster
+      if (Array.isArray(inv.assigned_group_ids) && inv.assigned_group_ids.length) {
+        const rosterField = inv.invite_type === "supervisor" ? "supervisor_uids" : "student_uids";
+        await Promise.all(
+          inv.assigned_group_ids.map(groupId =>
+            updateDoc(doc(db, "groups", groupId), {
+              [rosterField]: arrayUnion(user.uid),
+              updated_at: serverTimestamp()
+            })
+          )
+        );
+      }
+
       await updateDoc(inviteRef, {
         status: "accepted",
         accepted_uid: user.uid,
@@ -391,6 +451,3 @@ async function resolveLiveUser(user) {
   showView(currentRole === "admin" ? "admin" : currentRole === "student" ? "student" : "parent");
   if (currentRole === "parent") await window.loadSentInvites();
 }
-```[cite: 5, 6]
-
-One small sanity check for your next deploy: make sure `index.html` loads `./css/boardquest.css`[cite: 6] before `./js/boardquest.js`[cite: 5], and add `.bq-btn-remind-sm:disabled` / `.bq-option:disabled` rules if you want to lock buttons during async Firestore calls.
