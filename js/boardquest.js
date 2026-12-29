@@ -1,10 +1,11 @@
 // js/boardquest.js — BoardQuest Client Engine (Exact Contract Match)
-import { auth, db, onAuthStateChanged } from "../config/firebase-config.js";
+import { auth, db } from "../config/firebase-config.js";
 import { seedSubjectChapters } from "./seed-boardquest.js";
 import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
