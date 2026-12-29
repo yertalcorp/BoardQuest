@@ -213,20 +213,63 @@
         </div>
       </div>
 
-      <!-- Add Student Invite Card -->
-      <div id="invite-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-        <h3 class="text-sm font-semibold text-indigo-300 mb-2">Invite Student</h3>
-        <p class="text-xs text-slate-400 mb-3">When a student signs in with this exact email, they automatically join as your student and land on their Student Dashboard.</p>
-        <div class="flex flex-wrap gap-2">
-          <input id="invite-name" type="text" placeholder="Student name (e.g., Naisha)" class="flex-1 min-w-[160px] bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          <input id="invite-email" type="email" placeholder="Student email (e.g., naisha@gmail.com)" class="flex-1 min-w-[220px] bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          <button onclick="sendInvite()" class="bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2 rounded-xl transition">
-            Add Student
+      <!-- Add Student / Supervisor Invite Card -->
+      <div id="invite-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-semibold text-indigo-300">Invite Students &amp; Supervisors</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Select a role, enter an email, and assign Grade/Subjects for students.</p>
+        </div>
+
+        <!-- Top Form: Email + Category + Action Button -->
+        <div class="flex flex-wrap gap-2 items-center">
+          <input id="invite-name" type="text" placeholder="Name (optional)" class="w-40 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input id="invite-email" type="email" placeholder="person@gmail.com" oninput="checkInviteInputState()" class="flex-1 min-w-[200px] bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <select id="invite-role" onchange="toggleStudentAssignFields()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="student">Student</option>
+            <option value="supervisor">Supervisor</option>
+          </select>
+          <button id="btn-invite-submit" onclick="handleInviteOrRemind()" class="bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2 rounded-xl transition">
+            Invite
           </button>
         </div>
-        <p id="invite-status" class="hidden text-xs mt-2"></p>
-      </div>
 
+        <!-- Student-only Grade & Subject Assignment -->
+        <div id="invite-student-fields" class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="text-slate-400">Grade:
+              <select id="invite-grade" class="ml-1 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-slate-200">
+                <option value="cbse-12">CBSE · Class 12</option>
+                <option value="cbse-10">CBSE · Class 10</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input id="invite-allow-student-edit" type="checkbox" checked class="accent-indigo-500" />
+              Allow student to edit subjects in Settings
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="invite-subj" value="cbse-12-math" checked class="accent-indigo-500" />Maths</label>
+            <label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="invite-subj" value="cbse-12-phy" checked class="accent-indigo-500" />Physics</label>
+            <label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="invite-subj" value="cbse-12-chem" checked class="accent-indigo-500" />Chemistry</label>
+            <label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="invite-subj" value="cbse-12-cs" class="accent-indigo-500" />CS</label>
+            <label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="invite-subj" value="cbse-12-eng" class="accent-indigo-500" />English</label>
+            <label class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="invite-subj" value="cbse-12-pe" class="accent-indigo-500" />PE</label>
+          </div>
+        </div>
+
+        <p id="invite-status" class="hidden text-xs"></p>
+
+        <!-- Scrollable List of Already-Invited People -->
+        <div class="border-t border-slate-800 pt-3">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Invited People</h4>
+            <span id="invite-count" class="text-[11px] text-slate-500">0 total</span>
+          </div>
+          <div id="invited-list" class="max-h-56 overflow-y-auto divide-y divide-slate-800/80 rounded-xl border border-slate-800 bg-slate-950/40">
+            <p class="p-3 text-xs text-slate-500">No invites sent yet.</p>
+          </div>
+        </div>
+      </div>
       <div id="parent-cards" class="grid sm:grid-cols-2 gap-4"></div>
 
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 overflow-x-auto">
@@ -245,6 +288,28 @@
         </table>
       </div>
     </section>
+        <!-- Admin Console (for seeding CBSE subjects) -->
+    <section id="view-admin" class="hidden max-w-xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+      <h2 class="text-xl font-bold">Admin Console</h2>
+      <p class="text-xs text-slate-400">Seed CBSE Class 12 chapters and starter question banks into Firestore.</p>
+      <div class="flex flex-wrap gap-3 items-center">
+        <select id="admin-subject-select" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200">
+          <option value="cbse-12-chem">Chemistry</option>
+          <option value="cbse-12-phy">Physics</option>
+          <option value="cbse-12-math">Mathematics</option>
+          <option value="cbse-12-cs">Computer Science</option>
+          <option value="cbse-12-pe">Physical Education</option>
+          <option value="cbse-12-eng">English Core</option>
+        </select>
+        <label class="flex items-center gap-1.5 text-xs text-slate-300">
+          <input id="admin-seed-bank" type="checkbox" class="accent-indigo-500" />
+          Include starter bank (Ch. 1)
+        </label>
+        <button onclick="seedSelectedSubject()" class="bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-4 py-2 rounded-xl transition">Seed</button>
+      </div>
+      <p id="admin-status" class="hidden text-xs"></p>
+    </section>
+
   </main>
 
   <script type="module" src="./js/boardquest.js"></script>
