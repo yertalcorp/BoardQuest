@@ -2,13 +2,30 @@
 import { auth, db } from "../config/firebase-config.js";
 import { seedSubjectChapters } from "./seed-boardquest.js";
 import {
-  signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
-  collection, doc, getDoc, getDocs, setDoc, addDoc, query, where, serverTimestamp, updateDoc, arrayUnion
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  addDoc,
+  query,
+  where,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-const OPTION_KEYS = ["A", "B", "C", "D"];
+const PILL_CLASS = {
+  accepted: "bq-pill bq-pill--accepted",
+  pending: "bq-pill bq-pill--pending",
+  new: "bq-pill bq-pill--new"
+};
+
 let currentRole = null;
 let currentProfile = null;
 let activeSyllabusId = null;
@@ -16,7 +33,23 @@ let activeChapterId = null;
 let activeSubjectId = "cbse-12-chem";
 let activeConcepts = [];
 let activeQuiz = null;
-let sentInvitesCache = new Map(); // email_lower -> invite doc data
+const sentInvitesCache = new Map(); // email_lower -> invite doc data
+
+function escapeHtml(value = "") {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function setStatusText(el, msg, isError = false) {
+  if (!el) return;
+  el.classList.remove("hidden");
+  el.className = isError ? "bq-status-err" : "bq-status-ok";
+  el.textContent = msg;
+}
 
 function showView(id) {
   ["auth", "admin", "student", "quiz", "summary", "parent"].forEach(v => {
@@ -97,14 +130,14 @@ function renderQuestion() {
   const item = activeQuiz.pool[activeQuiz.idx];
   const concept = activeConcepts.find(c => c.id === item.concept_id);
   activeQuiz.answered = false;
-  document.getElementById("quiz-mode-label").textContent = `${concept ? concept.concept_code + " · " + concept.title : item.concept_id}`;
+  document.getElementById("quiz-mode-label").textContent = concept ? `${concept.concept_code} · ${concept.title}` : item.concept_id;
   document.getElementById("quiz-progress").textContent = `Question ${activeQuiz.idx + 1} of ${activeQuiz.pool.length}`;
   document.getElementById("quiz-question").textContent = item.stem_text;
   document.getElementById("quiz-explanation").classList.add("hidden");
   document.getElementById("btn-next-q").classList.add("hidden");
   document.getElementById("quiz-options").innerHTML = item.opts.map(o => `
-    <button onclick="answerQuestion('${o.option_key}')" id="opt-${o.option_key}" class="w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-800/70 hover:border-indigo-500 text-sm">
-      <span class="font-semibold text-indigo-300 mr-2">${o.option_key}.</span>${o.option_text}
+    <button onclick="answerQuestion('${escapeHtml(o.option_key)}')" id="opt-${escapeHtml(o.option_key)}" class="bq-option">
+      <span class="bq-option-key">${escapeHtml(o.option_key)}.</span>${escapeHtml(o.option_text)}
     </button>`).join("");
 }
 
@@ -115,12 +148,18 @@ window.answerQuestion = (chosenKey) => {
   const exp = document.getElementById("quiz-explanation");
   const ok = chosenKey === item.correctKey;
   if (ok) activeQuiz.correct++;
-  document.getElementById(`opt-${chosenKey}`).className = ok
-    ? "w-full text-left px-4 py-3 rounded-xl border border-emerald-500 bg-emerald-500/20 text-sm"
-    : "w-full text-left px-4 py-3 rounded-xl border border-rose-500 bg-rose-500/20 text-sm";
-  if (!ok) document.getElementById(`opt-${item.correctKey}`).className = "w-full text-left px-4 py-3 rounded-xl border border-emerald-500 bg-emerald-500/15 text-sm";
-  exp.className = "mb-5 p-3.5 rounded-xl text-xs border border-slate-700 bg-slate-950/60 text-slate-300";
-  exp.innerHTML = `<strong>${ok ? "Correct!" : "Review:"}</strong> ${item.explanation}<br/>${item.steps.join(" ")}`;
+
+  const chosenEl = document.getElementById(`opt-${chosenKey}`);
+  if (chosenEl) {
+    chosenEl.className = `bq-option ${ok ? "bq-option--correct" : "bq-option--wrong"}`;
+  }
+  if (!ok) {
+    const correctEl = document.getElementById(`opt-${item.correctKey}`);
+    if (correctEl) correctEl.className = "bq-option bq-option--correct-hint";
+  }
+
+  exp.className = "bq-explanation";
+  exp.innerHTML = `<strong>${ok ? "Correct!" : "Review:"}</strong> ${escapeHtml(item.explanation)}<br/>${escapeHtml(item.steps.join(" "))}`;
   document.getElementById("btn-next-q").classList.remove("hidden");
 };
 
@@ -137,7 +176,7 @@ window.nextQuestion = async () => {
       quest: activeChapterId,
       mode: activeQuiz.isExam ? "chapter_exam_20" : activeQuiz.difficulty,
       board_id: "cbse",
-      grade_id: "cbse-12",
+      grade_id: currentProfile?.assigned_grade_id || "cbse-12",
       subject_id: activeSubjectId,
       syllabus_id: activeSyllabusId,
       chapter_id: activeChapterId,
@@ -154,63 +193,32 @@ window.seedSelectedSubject = async () => {
   const status = document.getElementById("admin-status");
   const subjectId = document.getElementById("admin-subject-select").value;
   const seedStarterBank = document.getElementById("admin-seed-bank").checked;
-  status.classList.remove("hidden");
   try {
     const res = await seedSubjectChapters(subjectId, { seedStarterBank });
-    status.className = "text-xs mt-3 text-emerald-400";
-    status.textContent = `Seeded ${res.count} entries for ${res.subjectId} (${res.writes} writes).`;
+    setStatusText(status, `Seeded ${res.count} entries for ${res.subjectId} (${res.writes} writes).`, false);
   } catch (e) {
-    status.className = "text-xs mt-3 text-rose-400";
-    status.textContent = e.message;
+    setStatusText(status, e.message, true);
   }
 };
-
-window.handleEmailLogin = async () => {
-  const cred = await signInWithEmailAndPassword(auth, document.getElementById("auth-email").value.trim(), document.getElementById("auth-password").value);
-  await resolveLiveUser(cred.user);
-};
-window.handleGoogleLogin = async () => resolveLiveUser((await signInWithPopup(auth, new GoogleAuthProvider())).user);
-window.signOutApp = async () => { await signOut(auth); showView("auth"); };
-window.showView = showView;
-
-import {
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, arrayUnion, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
-let sentInvitesCache = new Map(); // email_lower -> invite doc data
 
 window.toggleStudentAssignFields = () => {
   const role = document.getElementById("invite-role")?.value || "student";
   document.getElementById("invite-student-fields")?.classList.toggle("hidden", role !== "student");
 };
 
-// Swaps the top button between "Invite" and "Remind" live as you type
 window.checkInviteInputState = () => {
   const emailLower = (document.getElementById("invite-email")?.value || "").trim().toLowerCase();
   const btn = document.getElementById("btn-invite-submit");
   if (!btn) return;
   const existing = sentInvitesCache.get(emailLower);
-  if (existing && existing.status !== "accepted") {
-    btn.textContent = "Remind";
-    btn.className = "bg-amber-600 hover:bg-amber-500 text-sm font-semibold px-5 py-2 rounded-xl transition";
-  } else {
-    btn.textContent = "Invite";
-    btn.className = "bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold px-5 py-2 rounded-xl transition";
-  }
+  const isRemind = Boolean(existing && existing.status !== "accepted");
+  btn.textContent = isRemind ? "Remind" : "Invite";
+  btn.className = `bq-btn ${isRemind ? "bq-btn-remind" : "bq-btn-primary"}`;
 };
-
-function setInviteStatus(msg, isError = false) {
-  const el = document.getElementById("invite-status");
-  if (!el) return;
-  el.classList.remove("hidden");
-  el.className = `text-xs ${isError ? "text-rose-400" : "text-emerald-400"}`;
-  el.textContent = msg;
-}
 
 window.loadSentInvites = async () => {
   if (!auth.currentUser) return;
-  const q = query(collection(db, "invites"), where("invited_by_uid", "==", auth.currentUser.uid));
-  const snap = await getDocs(q);
+  const snap = await getDocs(query(collection(db, "invites"), where("invited_by_uid", "==", auth.currentUser.uid)));
   sentInvitesCache.clear();
 
   const listEl = document.getElementById("invited-list");
@@ -224,33 +232,28 @@ window.loadSentInvites = async () => {
   if (!listEl) return;
 
   if (!rows.length) {
-    listEl.innerHTML = `<p class="p-3 text-xs text-slate-500">No invites sent yet.</p>`;
+    listEl.innerHTML = `<p class="bq-invite-empty">No invites sent yet.</p>`;
     return;
   }
 
   listEl.innerHTML = rows.map(r => {
     const email = r.email_lower || r.id;
     const roleLabel = r.invite_type === "supervisor" ? "Supervisor" : "Student";
-    const status = r.status || "new"; // "new" | "pending" | "accepted"
-    const badgeClass = status === "accepted"
-      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-      : status === "pending"
-      ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-      : "bg-indigo-500/15 text-indigo-300 border-indigo-500/30";
-
-    const remindBtn = status !== "accepted"
-      ? `<button onclick="remindInvite('${email}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-amber-500/40 text-amber-300 hover:bg-amber-500/20 transition">Remind</button>`
-      : `<span class="text-[11px] text-slate-500">Joined</span>`;
+    const status = r.status || "new";
+    const pillClass = PILL_CLASS[status] || PILL_CLASS.new;
+    const actionHtml = status !== "accepted"
+      ? `<button onclick="remindInvite('${escapeHtml(email)}')" class="bq-btn bq-btn-remind-sm">Remind</button>`
+      : `<span class="bq-invite-joined">Joined</span>`;
 
     return `
-      <div class="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
-        <div class="min-w-0">
-          <p class="font-medium text-slate-200 truncate">${r.name || email}</p>
-          <p class="text-[11px] text-slate-400 truncate">${email} · ${roleLabel}</p>
+      <div class="bq-invite-row">
+        <div class="bq-invite-meta">
+          <p class="bq-invite-name">${escapeHtml(r.name || email)}</p>
+          <p class="bq-invite-sub">${escapeHtml(email)} · ${roleLabel}</p>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <span class="capitalize text-[11px] px-2 py-0.5 rounded-full border ${badgeClass}">${status}</span>
-          ${remindBtn}
+        <div class="bq-invite-actions">
+          <span class="${pillClass}">${escapeHtml(status)}</span>
+          ${actionHtml}
         </div>
       </div>`;
   }).join("");
@@ -259,29 +262,31 @@ window.loadSentInvites = async () => {
 };
 
 window.handleInviteOrRemind = async () => {
-  if (!auth.currentUser) return setInviteStatus("Sign in first to manage invites.", true);
+  const statusEl = document.getElementById("invite-status");
+  if (!auth.currentUser) return setStatusText(statusEl, "Sign in first to manage invites.", true);
+
   const emailLower = (document.getElementById("invite-email")?.value || "").trim().toLowerCase();
-  if (!emailLower || !emailLower.includes("@")) return setInviteStatus("Enter a valid email address.", true);
+  if (!emailLower || !emailLower.includes("@")) return setStatusText(statusEl, "Enter a valid email address.", true);
 
   const existing = sentInvitesCache.get(emailLower);
   if (existing && existing.status !== "accepted") {
     return window.remindInvite(emailLower);
   }
   if (existing && existing.status === "accepted") {
-    return setInviteStatus(`${emailLower} has already accepted and joined.`, true);
+    return setStatusText(statusEl, `${emailLower} has already accepted and joined.`, true);
   }
 
-  const name = (document.getElementById("invite-name")?.value || "").trim();
-  const inviteType = document.getElementById("invite-role")?.value || "student";
   const inviteRef = doc(db, "invites", emailLower);
   const snap = await getDoc(inviteRef);
   if (snap.exists()) {
     const data = snap.data();
     sentInvitesCache.set(emailLower, data);
     window.checkInviteInputState();
-    return setInviteStatus(`Already invited (${data.status}). Use Remind instead.`, true);
+    return setStatusText(statusEl, `Already invited (${data.status}). Use Remind instead.`, true);
   }
 
+  const name = (document.getElementById("invite-name")?.value || "").trim();
+  const inviteType = document.getElementById("invite-role")?.value || "student";
   const payload = {
     email_lower: emailLower,
     name: name || emailLower.split("@")[0],
@@ -305,7 +310,7 @@ window.handleInviteOrRemind = async () => {
   await setDoc(inviteRef, payload);
   document.getElementById("invite-email").value = "";
   document.getElementById("invite-name").value = "";
-  setInviteStatus(`Invited ${emailLower} as ${inviteType}.`);
+  setStatusText(statusEl, `Invited ${emailLower} as ${inviteType}.`, false);
   await window.loadSentInvites();
 };
 
@@ -318,11 +323,25 @@ window.remindInvite = async (emailLower) => {
     last_reminded_at: serverTimestamp(),
     remind_count: (invite.remind_count || 0) + 1
   });
-  setInviteStatus(`Reminder logged for ${emailLower}.`);
+  setStatusText(document.getElementById("invite-status"), `Reminder logged for ${emailLower}.`, false);
   await window.loadSentInvites();
 };
 
-// Replaces existing resolveLiveUser to consume invites/{email_lower} on first login
+window.handleEmailLogin = async () => {
+  const cred = await signInWithEmailAndPassword(
+    auth,
+    document.getElementById("auth-email").value.trim(),
+    document.getElementById("auth-password").value
+  );
+  await resolveLiveUser(cred.user);
+};
+window.handleGoogleLogin = async () => resolveLiveUser((await signInWithPopup(auth, new GoogleAuthProvider())).user);
+window.signOutApp = async () => {
+  await signOut(auth);
+  showView("auth");
+};
+window.showView = showView;
+
 async function resolveLiveUser(user) {
   const userRef = doc(db, "users", user.uid);
   const emailLower = (user.email || "").trim().toLowerCase();
@@ -351,7 +370,11 @@ async function resolveLiveUser(user) {
         created_at: serverTimestamp()
       };
       await setDoc(userRef, currentProfile, { merge: true });
-      await updateDoc(inviteRef, { status: "accepted", accepted_uid: user.uid, accepted_at: serverTimestamp() });
+      await updateDoc(inviteRef, {
+        status: "accepted",
+        accepted_uid: user.uid,
+        accepted_at: serverTimestamp()
+      });
     } else {
       currentProfile = {
         uid: user.uid,
@@ -368,3 +391,6 @@ async function resolveLiveUser(user) {
   showView(currentRole === "admin" ? "admin" : currentRole === "student" ? "student" : "parent");
   if (currentRole === "parent") await window.loadSentInvites();
 }
+```[cite: 5, 6]
+
+One small sanity check for your next deploy: make sure `index.html` loads `./css/boardquest.css`[cite: 6] before `./js/boardquest.js`[cite: 5], and add `.bq-btn-remind-sm:disabled` / `.bq-option:disabled` rules if you want to lock buttons during async Firestore calls.
