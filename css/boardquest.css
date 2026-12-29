@@ -27,6 +27,183 @@
   border: 1px solid transparent;
 }
 
+/* Invite list & actions */
+.bq-invite-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.bq-invite-meta {
+  min-width: 0;
+}
+
+.bq-invite-name {
+  font-weight: 500;
+  color: #e2e8f0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bq-invite-sub {
+  font-size: 0.6875rem;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bq-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.bq-invite-empty,
+.bq-invite-joined {
+  font-size: 0.6875rem;
+  color: #64748b;
+}
+
+.bq-invite-empty {
+  padding: 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* Buttons & status pills */
+.bq-btn {
+  font-weight: 600;
+  border-radius: 0.75rem;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  cursor: pointer;
+}
+
+.bq-btn-primary {
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+}
+
+.bq-btn-primary:hover {
+  background: #6366f1;
+}
+
+.bq-btn-remind {
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.875rem;
+  padding: 0.5rem 1.25rem;
+}
+
+.bq-btn-remind:hover {
+  background: #f59e0b;
+}
+
+.bq-btn-remind-sm {
+  font-size: 0.6875rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+  background: transparent;
+}
+
+.bq-btn-remind-sm:hover {
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.bq-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+}
+
+.bq-pill--accepted {
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.bq-pill--pending {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.bq-pill--new {
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+.bq-status-ok {
+  font-size: 0.75rem;
+  color: #34d399;
+}
+
+.bq-status-err {
+  font-size: 0.75rem;
+  color: #fb7185;
+}
+
+/* Quiz options & feedback */
+.bq-option {
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid #334155;
+  background: rgba(30, 41, 59, 0.7);
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.bq-option:hover {
+  border-color: #6366f1;
+}
+
+.bq-option-key {
+  font-weight: 600;
+  color: #a5b4fc;
+  margin-right: 0.5rem;
+}
+
+.bq-option--correct {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.bq-option--correct-hint {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
+}
+
+.bq-option--wrong {
+  border-color: #f43f5e;
+  background: rgba(244, 63, 94, 0.2);
+}
+
+.bq-explanation {
+  margin-bottom: 1.25rem;
+  padding: 0.875rem;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+  border: 1px solid #334155;
+  background: rgba(2, 6, 23, 0.6);
+  color: #cbd5e1;
+}
+
 .bq-tab-red    { border-color: rgba(244, 63, 94, 0.45);  color: #fda4af; }
 .bq-tab-amber  { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
 .bq-tab-emerald{ border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
